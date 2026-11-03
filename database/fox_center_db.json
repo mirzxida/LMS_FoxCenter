@@ -1,0 +1,396 @@
+{
+  "users": [
+    {
+      "id": "usr-admin",
+      "login": "admin",
+      "email": "admin@foxcenter.ru",
+      "passwordHash": "admin123",
+      "name": "Администратор Центра",
+      "role": "admin",
+      "phone": "+7 (495) 777-00-01",
+      "createdAt": "2026-10-27T23:42:43.178Z",
+      "updatedAt": "2026-10-27T23:42:43.178Z"
+    },
+    {
+      "id": "usr-curator",
+      "login": "curator",
+      "email": "curator@foxcenter.ru",
+      "passwordHash": "curator123",
+      "name": "Мария Викторовна (Куратор)",
+      "role": "curator",
+      "phone": "+7 (495) 777-00-02",
+      "createdAt": "2026-10-27T23:42:43.178Z",
+      "updatedAt": "2026-10-27T23:42:43.178Z"
+    },
+    {
+      "id": "usr-teacher-1",
+      "login": "sokolova",
+      "email": "teacher@foxcenter.ru",
+      "passwordHash": "teacher123",
+      "name": "Анна Сергеевна Соколова",
+      "role": "teacher",
+      "phone": "+7 (999) 111-22-33",
+      "createdAt": "2026-10-27T23:42:43.178Z",
+      "updatedAt": "2026-10-27T23:42:43.178Z"
+    },
+    {
+      "id": "usr-student-1",
+      "login": "student",
+      "email": "student@foxcenter.ru",
+      "passwordHash": "student123",
+      "name": "Михаил Воронов",
+      "role": "student",
+      "phone": "+7 (999) 123-45-67",
+      "createdAt": "2026-10-27T23:42:43.178Z",
+      "updatedAt": "2026-10-27T23:42:43.178Z"
+    },
+    {
+      "id": "usr-parent-1",
+      "login": "parent",
+      "email": "parent@foxcenter.ru",
+      "passwordHash": "parent123",
+      "name": "Сергей Михайлович Воронов",
+      "role": "parent",
+      "phone": "+7 (999) 777-88-99",
+      "createdAt": "2026-10-27T23:42:43.178Z",
+      "updatedAt": "2026-10-27T23:42:43.178Z"
+    },
+    {
+      "id": "usr-8410ws70",
+      "login": "370",
+      "email": "370@foxcenter.ru",
+      "passwordHash": "student123",
+      "name": "Тилегенова Далида Ерлановна",
+      "role": "student",
+      "phone": "+77023332283",
+      "createdAt": "2026-10-28T15:50:38.410Z",
+      "updatedAt": "2026-10-28T15:50:38.410Z"
+    }
+  ],
+  "teacherProfiles": [
+    {
+      "id": "t-1",
+      "userId": "usr-teacher-1",
+      "fullName": "Анна Сергеевна Соколова",
+      "login": "sokolova",
+      "password": "teacher123",
+      "phone": "+7 (999) 111-22-33",
+      "iin": "940512450123",
+      "address": "г. Астана, ул. Достык, д. 18, кв. 42",
+      "education": "КазНУ им. аль-Фараби, Мехмат, Магистр математики",
+      "experienceYears": 8,
+      "specializationTags": "Олимпиадная математика, ЕНТ, Высшая алгебра",
+      "hireDate": "2024-08-15",
+      "internalNotes": "Старший методист. Готовит призеров республиканских олимпиад.",
+      "rateSs": 1800,
+      "rateEnt": 2200,
+      "ratePerLesson": 1800,
+      "isActive": true,
+      "subject": "Олимпиадная математика",
+      "createdAt": "2026-10-27T23:42:43.178Z",
+      "updatedAt": "2026-10-27T23:42:43.178Z"
+    }
+  ],
+  "branches": [
+    {
+      "id": "br-turkestan",
+      "name": "Филиал Туркестан",
+      "shortName": "Туркестан",
+      "address": "ул. Туркестан, д. 14",
+      "phone": "+7 (7172) 77-01-01",
+      "colorBadge": "bg-purple-100 text-purple-800 border-purple-200",
+      "isActive": true
+    },
+    {
+      "id": "br-bm",
+      "name": "Филиал БМ",
+      "shortName": "БМ",
+      "address": "пр. Мангилик Ел, д. 28",
+      "phone": "+7 (7172) 77-01-02",
+      "colorBadge": "bg-blue-100 text-blue-800 border-blue-200",
+      "isActive": true
+    },
+    {
+      "id": "br-zhagalau",
+      "name": "Филиал Жагалау",
+      "shortName": "Жагалау",
+      "address": "ул. Чингиза Айтматова, д. 36",
+      "phone": "+7 (7172) 77-01-03",
+      "colorBadge": "bg-emerald-100 text-emerald-800 border-emerald-200",
+      "isActive": true
+    }
+  ],
+  "classrooms": [
+    {
+      "id": "c-trk-101",
+      "branchId": "br-turkestan",
+      "branchName": "Туркестан",
+      "name": "Кабинет 101 (Лекторий)",
+      "capacity": 20,
+      "equipment": "Интерактивная доска, проектор",
+      "isActive": true
+    },
+    {
+      "id": "c-trk-102",
+      "branchId": "br-turkestan",
+      "branchName": "Туркестан",
+      "name": "Кабинет 102 (Практикум)",
+      "capacity": 15,
+      "equipment": "Маркерная доска",
+      "isActive": true
+    },
+    {
+      "id": "c-bm-201",
+      "branchId": "br-bm",
+      "branchName": "БМ",
+      "name": "Кабинет 201 (IT Лаборатория)",
+      "capacity": 14,
+      "equipment": "Компьютеры, наборы Lego Spike",
+      "isActive": true
+    },
+    {
+      "id": "c-bm-202",
+      "branchId": "br-bm",
+      "branchName": "БМ",
+      "name": "Кабинет 202 (Математика)",
+      "capacity": 16,
+      "equipment": "Маркерная доска, проектор",
+      "isActive": true
+    },
+    {
+      "id": "c-zhag-301",
+      "branchId": "br-zhagalau",
+      "branchName": "Жагалау",
+      "name": "Кабинет 301 (Робототехника)",
+      "capacity": 12,
+      "equipment": "Робототехнические комплексы, ПК",
+      "isActive": true
+    },
+    {
+      "id": "c-zhag-302",
+      "branchId": "br-zhagalau",
+      "branchName": "Жагалау",
+      "name": "Кабинет 302 (Семинарская)",
+      "capacity": 18,
+      "equipment": "Проектор, флипчарт",
+      "isActive": true
+    }
+  ],
+  "courses": [
+    {
+      "id": "crs-math",
+      "title": "Олимпиадная математика",
+      "category": "Точные науки",
+      "colorCode": "#7C3AED",
+      "type": "SS",
+      "durationMinutes": 60,
+      "isActive": true
+    },
+    {
+      "id": "crs-robotics",
+      "title": "Python и Робототехника",
+      "category": "IT и программирование",
+      "colorCode": "#F97316",
+      "type": "SS",
+      "durationMinutes": 60,
+      "isActive": true
+    },
+    {
+      "id": "crs-ent-math",
+      "title": "Математика ЕНТ",
+      "category": "ЕНТ подготовка",
+      "colorCode": "#2563EB",
+      "type": "ENT",
+      "durationMinutes": 45,
+      "isActive": true
+    },
+    {
+      "id": "crs-english",
+      "title": "Английский язык",
+      "category": "Иностранные языки",
+      "colorCode": "#0D9488",
+      "type": "SS",
+      "durationMinutes": 60,
+      "isActive": true
+    }
+  ],
+  "storeItems": [
+    {
+      "id": "itm-1",
+      "title": "Фирменный блокнот Fox Center",
+      "priceFoxes": 10,
+      "stockQuantity": 15,
+      "category": "Канцелярия",
+      "isActive": true
+    },
+    {
+      "id": "itm-2",
+      "title": "Плюшевый маскот Лисёнок",
+      "priceFoxes": 50,
+      "stockQuantity": 5,
+      "category": "Мерч",
+      "isActive": true
+    }
+  ],
+  "students": [
+    {
+      "id": "s-84141yym",
+      "userId": "usr-8410ws70",
+      "fullName": "Тилегенова Далида Ерлановна",
+      "gradeLevel": 11,
+      "contactStudent": "+77023332283",
+      "status": "active",
+      "paymentStatus": "paid",
+      "foxesBalance": 300,
+      "foxesHeld": 0,
+      "createdAt": "2026-10-28T15:50:38.414Z",
+      "updatedAt": "2026-10-28T15:50:38.414Z"
+    }
+  ],
+  "parents": [],
+  "parentStudentRelations": [],
+  "groups": [
+    {
+      "id": "g-5a",
+      "name": "5-А",
+      "gradeLevel": 5,
+      "studentCount": 0,
+      "createdAt": "2026-10-27T23:42:43.178Z"
+    },
+    {
+      "id": "g-5b",
+      "name": "5-Б",
+      "gradeLevel": 5,
+      "studentCount": 0,
+      "createdAt": "2026-10-27T23:42:43.178Z"
+    },
+    {
+      "id": "g-6a",
+      "name": "6-А",
+      "gradeLevel": 6,
+      "studentCount": 0,
+      "createdAt": "2026-10-27T23:42:43.178Z"
+    },
+    {
+      "id": "g-7a",
+      "name": "7-А",
+      "gradeLevel": 7,
+      "studentCount": 0,
+      "createdAt": "2026-10-27T23:42:43.178Z"
+    },
+    {
+      "id": "g-7b",
+      "name": "7-Б",
+      "gradeLevel": 7,
+      "studentCount": 0,
+      "createdAt": "2026-10-27T23:42:43.178Z"
+    },
+    {
+      "id": "grp-4237j6mt",
+      "name": "11А",
+      "gradeLevel": 11,
+      "studentCount": 1,
+      "maxCapacity": 15,
+      "isActive": true,
+      "createdAt": "2026-10-29T13:49:54.237Z",
+      "updatedAt": "2026-10-29T13:49:54.237Z"
+    }
+  ],
+  "groupMembers": [
+    {
+      "id": "gm-7172smsn",
+      "groupId": "grp-4237j6mt",
+      "studentId": "s-84141yym",
+      "courseId": "general",
+      "joinedAt": "2026-10-29T13:49:57.172Z"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "les-2877nqc5",
+      "datetime": "2026-10-28T04:00:00.000Z",
+      "durationMinutes": 60,
+      "branchId": "br-turkestan",
+      "branchName": "Туркестан",
+      "classroomId": "c-trk-101",
+      "classroomName": "Кабинет 101 (Лекторий)",
+      "teacherId": "t-1",
+      "teacherName": "Анна Сергеевна Соколова",
+      "groupId": "g-5a",
+      "groupName": "5-А",
+      "courseId": "crs-math",
+      "courseTitle": "Олимпиадная математика",
+      "status": "conducted",
+      "unlockedByAdmin": false,
+      "deadlineAt": "2026-10-28T18:59:59.999Z",
+      "topic": "пососп",
+      "homeworkText": "рлмлмрл",
+      "accruedSalary": 1800,
+      "ratePerLessonSnapshot": 1800,
+      "ignoreConflict": false,
+      "createdAt": "2026-10-28T15:39:22.877Z",
+      "updatedAt": "2026-10-28T15:56:24.013Z",
+      "conductedAt": "2026-10-28T15:56:24.013Z"
+    }
+  ],
+  "lessonAttendances": [
+    {
+      "id": "att-4014euic",
+      "lessonId": "les-2877nqc5",
+      "studentId": "s-1",
+      "studentName": "Михаил Воронов",
+      "isPresent": true,
+      "scoreFoxes": 100,
+      "grade": "8",
+      "teacherComment": "рмоор",
+      "createdAt": "2026-10-28T15:56:24.014Z"
+    },
+    {
+      "id": "att-4015rjtl",
+      "lessonId": "les-2877nqc5",
+      "studentId": "s-2",
+      "studentName": "Алиса Романова",
+      "isPresent": false,
+      "scoreFoxes": 0,
+      "grade": "",
+      "teacherComment": "",
+      "createdAt": "2026-10-28T15:56:24.015Z"
+    },
+    {
+      "id": "att-4016wztw",
+      "lessonId": "les-2877nqc5",
+      "studentId": "s-3",
+      "studentName": "Артем Смирнов",
+      "isPresent": false,
+      "scoreFoxes": 0,
+      "grade": "",
+      "teacherComment": "",
+      "createdAt": "2026-10-28T15:56:24.016Z"
+    },
+    {
+      "id": "att-4017j3s2",
+      "lessonId": "les-2877nqc5",
+      "studentId": "s-4",
+      "studentName": "Ева Кузнецова",
+      "isPresent": false,
+      "scoreFoxes": 0,
+      "grade": "",
+      "teacherComment": "",
+      "createdAt": "2026-10-28T15:56:24.017Z"
+    },
+    {
+      "id": "att-4018lz5e",
+      "lessonId": "les-2877nqc5",
+      "studentId": "s-5",
+      "studentName": "Даниил Попов",
+      "isPresent": false,
+      "scoreFoxes": 0,
+      "grade": "",
+      "teacherComment": "",
+      "createdAt": "2026-10-28T15:56:24.018Z"
+    }
+  ],
+  "homeworkSubmissions": [],
+  "storeOrders": [],
+  "foxesLedger": []
+}

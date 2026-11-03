@@ -1,0 +1,425 @@
+// ==============================================================================
+// LMS / ERP FOX CENTER - PRISMA SCHEMA
+// Next.js & TypeScript ORM Definition
+// ==============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ------------------------------------------------------------------------------
+// ENUMS
+// ------------------------------------------------------------------------------
+
+enum CourseType {
+  SS   // Старшая школа (базовая длительность 60 мин)
+  ENT  // ЕНТ подготовка (базовая длительность 45 мин)
+}
+
+enum UserRole {
+  admin
+  curator
+  teacher
+  parent
+  student
+}
+
+enum StudentStatus {
+  active
+  paused
+  graduated
+  expelled
+}
+
+enum PaymentStatus {
+  paid       // Зеленый: Оплачено
+  due_soon   // Желтый: Скоро оплата
+  debt       // Красный: Долг
+}
+
+enum LessonStatus {
+  planned    // Запланирован
+  draft      // Черновик (учитель сохранил промежуточные данные)
+  conducted  // Проведен (финализирован, монеты и ЗП начислены)
+  expired    // Просрочен (дедлайн истек, заблокирован для учителя)
+}
+
+enum OrderStatus {
+  pending    // Ожидает выдачи (монеты заморожены / held)
+  completed  // Выдан куратором (товар списан со склада, монеты окончательно списаны)
+  canceled   // Отменен (монеты разморожены и возвращены студенту)
+}
+
+enum HomeworkStatus {
+  not_submitted  // Не отправлено
+  under_review   // На проверке
+  graded         // Проверено: оценка
+}
+
+enum FoxesTransactionType {
+  lesson_reward
+  store_hold
+  store_charge
+  store_refund
+  manual_bonus
+  manual_penalty
+}
+
+// ------------------------------------------------------------------------------
+// CORE AUTH & USER ACCOUNTS
+// ------------------------------------------------------------------------------
+
+model User {
+  id            String    @id @default(uuid()) @db.Uuid
+  email         String    @unique @db.VarChar(255)
+  passwordHash  String    @map("password_hash") @db.VarChar(255)
+  role          UserRole
+  phone         String?   @db.VarChar(50)
+  avatarUrl     String?   @map("avatar_url") @db.VarChar(500)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  // One-to-one profiles
+  teacherProfile TeacherProfile?
+  studentProfile Student?
+  parentProfile  Parent?
+
+  // Relations
+  parentRelations  ParentStudentRelation[] @relation("ParentUser")
+  studentRelations ParentStudentRelation[] @relation("StudentUser")
+  curatorOrders    StoreOrder[]            @relation("CuratorOrders")
+
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+// ------------------------------------------------------------------------------
+// ROLE PROFILES
+// ------------------------------------------------------------------------------
+
+model TeacherProfile {
+  id                 String    @id @default(uuid()) @db.Uuid
+  userId             String    @unique @map("user_id") @db.Uuid
+  fullName           String    @map("full_name") @db.VarChar(255)
+  iin                String?   @db.VarChar(12) // ИИН (12 символов, обязателен для HR)
+  address            String?   @db.VarChar(255) // Адрес проживания
+  education          String?   @db.VarChar(255) // Образование (вуз, специальность, степень)
+  experienceYears    Int?      @map("experience_years") // Общий стаж работы (лет)
+  specializationTags String?   @map("specialization_tags") @db.VarChar(255) // Специализация / предметы
+  hireDate           DateTime? @map("hire_date") @db.Date // Дата приема на работу
+  internalNotes      String?   @map("internal_notes") @db.Text // Внутренние заметки для админов
+  rateSs             Int?      @map("rate_ss") // Ставка за СС (₸)
+  rateEnt            Int?      @map("rate_ent") // Ставка за ЕНТ (₸)
+  ratePerLesson      Int?      @default(1800) @map("rate_per_lesson") // Fallback ставка
+  isActive           Boolean   @default(true) @map("is_active") // Soft-delete only
+  bio                String?   @db.Text
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  lessons Lesson[]
+
+  @@index([isActive])
+  @@index([iin])
+  @@map("teacher_profiles")
+}
+
+model Student {
+  id             String        @id @default(uuid()) @db.Uuid
+  userId         String        @unique @map("user_id") @db.Uuid
+  fullName       String        @map("full_name") @db.VarChar(255)
+  dob            DateTime?     @db.Date
+  gradeLevel     Int           @map("grade_level") // 1-12
+  contactStudent String?       @map("contact_student") @db.VarChar(100)
+  startDate      DateTime      @default(now()) @map("start_date") @db.Date
+  endDate        DateTime?     @map("end_date") @db.Date
+  status         StudentStatus @default(active)
+  paymentStatus  PaymentStatus @default(paid) @map("payment_status") // Светофор
+  foxesBalance   Int           @default(0) @map("foxes_balance")
+  foxesHeld      Int           @default(0) @map("foxes_held") // Замороженные монеты
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  user         User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  groupMembers GroupMember[]
+  attendances  LessonAttendance[]
+  homeworks    HomeworkSubmission[]
+  orders       StoreOrder[]
+  foxesLedger  FoxesLedger[]
+
+  @@index([gradeLevel])
+  @@index([status])
+  @@index([paymentStatus])
+  @@map("students")
+}
+
+model Parent {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @unique @map("user_id") @db.Uuid
+  fullName      String   @map("full_name") @db.VarChar(255)
+  contactParent String   @map("contact_parent") @db.VarChar(100)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("parents")
+}
+
+model ParentStudentRelation {
+  id               String   @id @default(uuid()) @db.Uuid
+  parentUserId     String   @map("parent_user_id") @db.Uuid
+  studentUserId    String   @map("student_user_id") @db.Uuid
+  relationshipType String?  @default("parent") @map("relationship_type") @db.VarChar(50)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  parent  User @relation("ParentUser", fields: [parentUserId], references: [id], onDelete: Cascade)
+  student User @relation("StudentUser", fields: [studentUserId], references: [id], onDelete: Cascade)
+
+  @@unique([parentUserId, studentUserId])
+  @@index([parentUserId])
+  @@index([studentUserId])
+  @@map("parent_student_relations")
+}
+
+// ------------------------------------------------------------------------------
+// ACADEMIC STRUCTURE & INFRASTRUCTURE
+// ------------------------------------------------------------------------------
+
+model Branch {
+  id         String      @id @default(uuid()) @db.Uuid
+  name       String      @unique @db.VarChar(150)
+  address    String      @db.VarChar(255)
+  phone      String?     @db.VarChar(50)
+  isActive   Boolean     @default(true) @map("is_active")
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+  classrooms Classroom[]
+  lessons    Lesson[]
+
+  @@index([isActive])
+  @@map("branches")
+}
+
+model Classroom {
+  id        String   @id @default(uuid()) @db.Uuid
+  branchId  String   @map("branch_id") @db.Uuid
+  name      String   @db.VarChar(100)
+  capacity  Int      @default(15)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  branch  Branch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  lessons Lesson[]
+
+  @@unique([branchId, name])
+  @@index([branchId])
+  @@map("classrooms")
+}
+
+model Course {
+  id              String        @id @default(uuid()) @db.Uuid
+  title           String        @unique @db.VarChar(150)
+  type            CourseType    @default(SS)
+  durationMinutes Int           @default(60) @map("duration_minutes")
+  description     String?       @db.Text
+  colorCode       String?       @default("#7C3AED") @map("color_code") @db.VarChar(20)
+  isActive        Boolean       @default(true) @map("is_active")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  groups          Group[]
+  groupMembers    GroupMember[]
+
+  @@map("courses")
+}
+
+model Group {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @db.VarChar(150)
+  gradeLevel Int      @map("grade_level")
+  courseId   String   @map("course_id") @db.Uuid
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  course  Course        @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  members GroupMember[]
+  lessons Lesson[]
+
+  @@unique([name, courseId])
+  @@index([gradeLevel])
+  @@index([courseId])
+  @@map("groups")
+}
+
+// ЖЕСТКОЕ ОГРАНИЧЕНИЕ: Один student_id может принадлежать только одной group_id в рамках одного курса
+model GroupMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  groupId   String   @map("group_id") @db.Uuid
+  studentId String   @map("student_id") @db.Uuid
+  courseId  String   @map("course_id") @db.Uuid
+  joinedAt  DateTime @default(now()) @map("joined_at") @db.Timestamptz
+
+  group   Group   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course  Course  @relation(fields: [courseId], references: [id], onDelete: Restrict)
+
+  @@unique([studentId, courseId])
+  @@index([groupId])
+  @@index([studentId])
+  @@map("group_members")
+}
+
+// ------------------------------------------------------------------------------
+// LESSONS & ATTENDANCE
+// ------------------------------------------------------------------------------
+
+model Lesson {
+  id               String       @id @default(uuid()) @db.Uuid
+  datetime         DateTime     @db.Timestamptz
+  durationMinutes  Int          @default(60) @map("duration_minutes")
+  branchId         String       @map("branch_id") @db.Uuid
+  classroomId      String       @map("classroom_id") @db.Uuid
+  teacherId        String       @map("teacher_id") @db.Uuid
+  groupId          String       @map("group_id") @db.Uuid
+  status           LessonStatus @default(planned)
+  unlockedByAdmin  Boolean      @default(false) @map("unlocked_by_admin")
+  unlockExpiresAt  DateTime?    @map("unlock_expires_at") @db.Timestamptz
+  deadlineAt       DateTime     @map("deadline_at") @db.Timestamptz
+  topic            String?      @db.VarChar(255)
+  homeworkText     String?      @map("homework_text") @db.Text
+  accruedSalary    Decimal?     @default(0.00) @map("accrued_salary") @db.Decimal(10, 2)
+  ignoreConflict   Boolean      @default(false) @map("ignore_conflict")
+  conductedAt      DateTime?    @map("conducted_at") @db.Timestamptz
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  branch      Branch               @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  classroom   Classroom            @relation(fields: [classroomId], references: [id], onDelete: Restrict)
+  teacher     TeacherProfile       @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  group       Group                @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  attendances LessonAttendance[]
+  homeworks   HomeworkSubmission[]
+
+  @@index([datetime])
+  @@index([branchId])
+  @@index([teacherId])
+  @@index([groupId])
+  @@index([classroomId])
+  @@index([status])
+  @@map("lessons")
+}
+
+model LessonAttendance {
+  id             String   @id @default(uuid()) @db.Uuid
+  lessonId       String   @map("lesson_id") @db.Uuid
+  studentId      String   @map("student_id") @db.Uuid
+  isPresent      Boolean  @default(false) @map("is_present")
+  scoreFoxes     Int      @default(0) @map("score_foxes")
+  teacherComment String?  @map("teacher_comment") @db.Text
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  lesson  Lesson  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, studentId])
+  @@index([lessonId])
+  @@index([studentId])
+  @@map("lesson_attendances")
+}
+
+model HomeworkSubmission {
+  id              String         @id @default(uuid()) @db.Uuid
+  lessonId        String         @map("lesson_id") @db.Uuid
+  studentId       String         @map("student_id") @db.Uuid
+  status          HomeworkStatus @default(not_submitted)
+  submissionText  String?        @map("submission_text") @db.Text
+  fileUrl         String?        @map("file_url") @db.VarChar(500)
+  fileName        String?        @map("file_name") @db.VarChar(255)
+  submittedAt     DateTime?      @map("submitted_at") @db.Timestamptz
+  score           Int?
+  teacherFeedback String?        @map("teacher_feedback") @db.Text
+  gradedAt        DateTime?      @map("graded_at") @db.Timestamptz
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  lesson  Lesson  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, studentId])
+  @@index([lessonId])
+  @@index([studentId])
+  @@index([status])
+  @@map("homework_submissions")
+}
+
+// ------------------------------------------------------------------------------
+// GAMIFICATION & STORE
+// ------------------------------------------------------------------------------
+
+model StoreItem {
+  id            String       @id @default(uuid()) @db.Uuid
+  title         String       @db.VarChar(200)
+  description   String?      @db.Text
+  imageUrl      String?      @map("image_url") @db.VarChar(500)
+  priceFoxes    Int          @map("price_foxes")
+  stockQuantity Int          @default(0) @map("stock_quantity")
+  isActive      Boolean      @default(true) @map("is_active")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  orders        StoreOrder[]
+
+  @@index([isActive])
+  @@map("store_items")
+}
+
+model StoreOrder {
+  id                 String      @id @default(uuid()) @db.Uuid
+  studentId          String      @map("student_id") @db.Uuid
+  itemId             String      @map("item_id") @db.Uuid
+  priceFoxesSnapshot Int         @map("price_foxes_snapshot")
+  status             OrderStatus @default(pending)
+  curatorUserId      String?     @map("curator_user_id") @db.Uuid
+  createdAt          DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  completedAt        DateTime?   @map("completed_at") @db.Timestamptz
+  canceledAt         DateTime?   @map("canceled_at") @db.Timestamptz
+
+  student Student   @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  item    StoreItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  curator User?     @relation("CuratorOrders", fields: [curatorUserId], references: [id], onDelete: SetNull)
+
+  @@index([studentId])
+  @@index([status])
+  @@map("store_orders")
+}
+
+model FoxesLedger {
+  id          String               @id @default(uuid()) @db.Uuid
+  studentId   String               @map("student_id") @db.Uuid
+  amount      Int
+  type        FoxesTransactionType
+  referenceId String?              @map("reference_id") @db.Uuid
+  description String?              @db.Text
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@index([createdAt])
+  @@map("foxes_ledger")
+}
+
+model SystemSetting {
+  key         String   @id @db.VarChar(100)
+  value       Json
+  description String?  @db.Text
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("system_settings")
+}
