@@ -76,56 +76,22 @@ export function CuratorDashboard() {
             startDate: s.createdAt?.slice(0, 10) || "2026-09-01",
           }));
           setStudents(mapped);
+
           // Load freezes for all students
-          const ids = mapped.map(st => st.id);
-          const freezesRes = await fetch(`/api/students/freezes?ids=${ids.join(',')}`);
-          const freezesData = await freezesRes.json();
-          if (freezesData.success && freezesData.freezes) {
-            const map: Record<string, any[]> = {};
-            freezesData.freezes.forEach((f: any) => {
-              const sid = f.studentId;
-              if (!map[sid]) map[sid] = [];
-              map[sid].push(f);
-            });
-            setFreezesMap(map);
+          const ids = mapped.map((st) => st.id);
+          if (ids.length > 0) {
+            const freezesRes = await fetch(`/api/students/freezes?ids=${ids.join(",")}`);
+            const freezesData = await freezesRes.json();
+            if (freezesData.success && freezesData.freezes) {
+              const map: Record<string, any[]> = {};
+              freezesData.freezes.forEach((f: any) => {
+                const sid = f.studentId;
+                if (!map[sid]) map[sid] = [];
+                map[sid].push(f);
+              });
+              setFreezesMap(map);
+            }
           }
-        }
-        // ... rest unchanged
-
-    async function loadCuratorData() {
-      try {
-        const [studentsRes, itemsRes, ordersRes, groupsRes, membersRes] = await Promise.all([
-          fetch("/api/students"),
-          fetch("/api/store/items"),
-          fetch("/api/store/orders"),
-          fetch("/api/groups"),
-          fetch("/api/groups/members"),
-        ]);
-        const studentsData = await studentsRes.json();
-        const itemsData = await itemsRes.json();
-        const ordersData = await ordersRes.json();
-        const groupsData = await groupsRes.json();
-        const membersData = await membersRes.json();
-
-        if (studentsData.success && Array.isArray(studentsData.students)) {
-          const mapped: CuratorStudent[] = studentsData.students.map((s: any) => ({
-            id: s.id,
-            fullName: s.fullName,
-            gradeLevel: s.gradeLevel,
-            studentLogin: s.studentLogin || "",
-            studentPassword: s.studentPassword || "",
-            parentName: s.parentName || "Не указан",
-            parentLogin: s.parentLogin || "",
-            parentPassword: s.parentPassword || "",
-            contactStudent: s.contactStudent || "",
-            contactParent: s.contactParent || "",
-            status: s.status || "active",
-            paymentStatus: s.paymentStatus || "paid",
-            foxesBalance: s.foxesBalance || 0,
-            foxesHeld: s.foxesHeld || 0,
-            startDate: s.createdAt?.slice(0, 10) || "2026-09-01",
-          }));
-          setStudents(mapped);
         }
 
         if (groupsData.success && Array.isArray(groupsData.groups)) {
@@ -155,11 +121,12 @@ export function CuratorDashboard() {
       } catch (e) {
         console.error("Failed to load live data in CuratorDashboard", e);
       }
-    };
-    useEffect(() => {
-      loadCuratorData();
+    }
+
+    loadCuratorData();
   }, []);
 
+  
   // 1. CRM Handlers
   const handleAddStudent = async (newStudent: CuratorStudent) => {
     try {
