@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npx prisma generate && npx prisma db push && next build",
+    "build": "prisma generate && prisma db push && next build",
     "start": "next start",
     "lint": "next lint",
     "test:flow": "tsc scripts/simulate-flow.ts --outDir scripts --noEmit false --target es2022 --module commonjs --skipLibCheck && node scripts/simulate-flow.js",
@@ -17,7 +17,9 @@
     "next-auth": "^4.24.15",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "tailwind-merge": "^2.5.5"
+    "tailwind-merge": "^2.5.5",
+    "prisma": "latest",
+    "@prisma/client": "^5.14.0"
   },
   "devDependencies": {
     "@types/node": "20.19.43",
