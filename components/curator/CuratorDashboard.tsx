@@ -156,7 +156,8 @@ export function CuratorDashboard() {
         console.error("Failed to load live data in CuratorDashboard", e);
       }
     };
-    loadCuratorData();
+    useEffect(() => {
+      loadCuratorData();
   }, []);
 
   // 1. CRM Handlers
