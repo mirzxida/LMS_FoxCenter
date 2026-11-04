@@ -155,7 +155,7 @@ export function CuratorDashboard() {
       } catch (e) {
         console.error("Failed to load live data in CuratorDashboard", e);
       }
-    }
+    };
     loadCuratorData();
   }, []);
 
