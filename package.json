@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && prisma db push && next build",
     "start": "next start",
     "lint": "next lint",
     "test:flow": "tsc scripts/simulate-flow.ts --outDir scripts --noEmit false --target es2022 --module commonjs --skipLibCheck && node scripts/simulate-flow.js",
