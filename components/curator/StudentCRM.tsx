@@ -48,17 +48,18 @@ export function StudentCRM({
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [isFreezeModalOpen, setIsFreezeModalOpen] = useState(false);
-  // freezesMap: studentId -> array of freezes
-const handleFreezeCreated = (freeze: any) => {
-    // Update local freezes map
+  const [localFreezesMap, setLocalFreezesMap] = useState<Record<string, any[]>>(freezesMap);
+
+  const handleFreezeCreated = (freeze: any) => {
     setLocalFreezesMap((prev) => {
       const studentId = freeze.studentId;
       const existing = prev[studentId] || [];
       return { ...prev, [studentId]: [...existing, freeze] };
     });
-    // Propagate to parent if provided
     if (onFreezeCreated) onFreezeCreated(freeze);
-  };  const [paymentFilter, setPaymentFilter] = useState<string>("all");
+  };
+
+  const [paymentFilter, setPaymentFilter] = useState<string>("all");
   const [gradeFilter, setGradeFilter] = useState<string>("all");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
@@ -323,6 +324,23 @@ const handleFreezeCreated = (freeze: any) => {
                             Долг
                           </span>
                         )}
+                        {(() => {
+                          const studentFreezes = localFreezesMap[student.id] || [];
+                          const now = new Date();
+                          const isFrozen = studentFreezes.some((f: any) => {
+                            const start = new Date(f.startDate);
+                            const end = new Date(f.endDate);
+                            return now >= start && now <= end;
+                          });
+                          if (isFrozen) {
+                            return (
+                              <Badge className="ml-2" variant="purple">
+                                Заморозка
+                              </Badge>
+                            );
+                          }
+                          return null;
+                        })()}
                       </td>
 
                       {/* Contact Student */}
@@ -388,6 +406,16 @@ const handleFreezeCreated = (freeze: any) => {
                             }`}
                           >
                             🔴
+                          </button>
+                          <button
+                            title="Заморозить студента"
+                            onClick={() => {
+                              setSelectedStudentId(student.id);
+                              setIsFreezeModalOpen(true);
+                            }}
+                            className="p-1.5 rounded text-slate-400 hover:text-purple-600 hover:bg-purple-50 transition-colors"
+                          >
+                            ❄️
                           </button>
                         </div>
                       </td>
@@ -613,6 +641,19 @@ const handleFreezeCreated = (freeze: any) => {
           </div>
         </form>
       </Modal>
+
+      {/* ================= MODAL: FREEZE STUDENT ================= */}
+      {selectedStudentId && (
+        <FreezeStudentModal
+          studentId={selectedStudentId}
+          isOpen={isFreezeModalOpen}
+          onClose={() => {
+            setIsFreezeModalOpen(false);
+            setSelectedStudentId(null);
+          }}
+          onFreezeCreated={handleFreezeCreated}
+        />
+      )}
     </div>
   );
 }

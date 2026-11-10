@@ -30,6 +30,7 @@ import {
   Info,
   ExternalLink,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -56,8 +57,9 @@ interface ScheduleManagerProps {
   groups: AdminGroup[];
   branches?: AdminBranch[];
   courses?: AdminCourse[];
-  onAddLesson: (lesson: AdminLesson) => void;
+  onAddLesson: (lesson: AdminLesson | AdminLesson[]) => void;
   onUpdateLesson: (lesson: AdminLesson) => void;
+  onDeleteLesson?: (lessonId: string) => Promise<void> | void;
 }
 
 type ViewMode = "rooms" | "week" | "table";
@@ -97,6 +99,7 @@ export function ScheduleManager({
   courses = INITIAL_COURSES,
   onAddLesson,
   onUpdateLesson,
+  onDeleteLesson,
 }: ScheduleManagerProps) {
   // ================= VIEW & DATE NAVIGATION STATE =================
   const [viewMode, setViewMode] = useState<ViewMode>("rooms");
@@ -130,6 +133,7 @@ export function ScheduleManager({
   const [lessonTime, setLessonTime] = useState("15:00");
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [topic, setTopic] = useState("");
+  const [isRecurring, setIsRecurring] = useState(false);
   const [ignoreConflict, setIgnoreConflict] = useState(false);
 
   // Available classrooms for the modal's selected branch: only ACTIVE classrooms
@@ -332,11 +336,50 @@ export function ScheduleManager({
 
     if (!teacher || !classroom || !group || !branch) return;
 
-    const deadline = new Date(`${lessonDate}T23:59:59.999`).toISOString();
+    // Calculate dates: if recurring, create only forward from lessonDate to end of the month
+    const [yearStr, monthStr, dayStr] = lessonDate.split("-");
+    const startYear = parseInt(yearStr, 10);
+    const startMonth = parseInt(monthStr, 10) - 1;
+    const startDay = parseInt(dayStr, 10);
+    const [hourStr, minStr] = lessonTime.split(":");
+    const startHour = parseInt(hourStr, 10);
+    const startMinute = parseInt(minStr, 10);
 
-    const newLesson: AdminLesson = {
-      id: `les-${Date.now().toString().slice(-4)}`,
-      datetime: computedDatetime,
+    const datesToSchedule: { datetime: string; deadlineAt: string }[] = [];
+
+    if (!isRecurring) {
+      const dt = new Date(startYear, startMonth, startDay, startHour, startMinute, 0, 0);
+      const dl = new Date(startYear, startMonth, startDay, 23, 59, 59, 999);
+      datesToSchedule.push({
+        datetime: dt.toISOString(),
+        deadlineAt: dl.toISOString(),
+      });
+    } else {
+      let currentDay = startDay;
+      const daysInMonth = new Date(startYear, startMonth + 1, 0).getDate();
+
+      while (currentDay <= daysInMonth) {
+        const dt = new Date(startYear, startMonth, currentDay, startHour, startMinute, 0, 0);
+        const dl = new Date(startYear, startMonth, currentDay, 23, 59, 59, 999);
+        datesToSchedule.push({
+          datetime: dt.toISOString(),
+          deadlineAt: dl.toISOString(),
+        });
+        currentDay += 7;
+      }
+    }
+
+    const calculatedSalary = calculateLessonSalary({
+      courseType: course.type || "SS",
+      durationMinutes,
+      rateSs: teacher.rateSs,
+      rateEnt: teacher.rateEnt,
+      fallbackRate: teacher.ratePerLesson || 1800,
+    });
+
+    const newLessons: AdminLesson[] = datesToSchedule.map((slot, index) => ({
+      id: `les-${Date.now().toString().slice(-5)}-${index}`,
+      datetime: slot.datetime,
       durationMinutes,
       branchId: branch.id,
       branchName: branch.shortName,
@@ -350,28 +393,22 @@ export function ScheduleManager({
       courseTitle: course.title,
       status: "planned",
       unlockedByAdmin: false,
-      deadlineAt: deadline,
+      deadlineAt: slot.deadlineAt,
       ignoreConflict: conflictResult.hasConflict && ignoreConflict,
-      accruedSalary: calculateLessonSalary({
-        courseType: course.type || "SS",
-        durationMinutes,
-        rateSs: teacher.rateSs,
-        rateEnt: teacher.rateEnt,
-        fallbackRate: teacher.ratePerLesson || 1800,
-      }),
-      ratePerLessonSnapshot: calculateLessonSalary({
-        courseType: course.type || "SS",
-        durationMinutes,
-        rateSs: teacher.rateSs,
-        rateEnt: teacher.rateEnt,
-        fallbackRate: teacher.ratePerLesson || 1800,
-      }),
+      accruedSalary: calculatedSalary,
+      ratePerLessonSnapshot: calculatedSalary,
       topic: topic.trim() || undefined,
-    };
+    }));
 
-    onAddLesson(newLesson);
+    if (newLessons.length === 1) {
+      onAddLesson(newLessons[0]);
+    } else {
+      onAddLesson(newLessons);
+    }
+
     setIsCreateModalOpen(false);
     setTopic("");
+    setIsRecurring(false);
     setIgnoreConflict(false);
   };
 
@@ -1106,20 +1143,49 @@ export function ScheduleManager({
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSelectedLessonForDetail(null)}
-              >
-                Закрыть
-              </Button>
-              <Link href={`/teacher/lessons/${selectedLessonForDetail.id}`}>
-                <Button variant="primary" size="sm" className="gap-1.5 font-bold">
-                  <span>Открыть форму урока</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+              {selectedLessonForDetail.status !== "conducted" ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 font-bold text-rose-600 hover:text-white hover:bg-rose-600 border-rose-300 transition-colors"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        `Вы уверены, что хотите отменить и удалить урок (${selectedLessonForDetail.groupName}, ${formatDate(selectedLessonForDetail.datetime)} в ${formatTime(selectedLessonForDetail.datetime)})?\n\nЭто действие удалит ТОЛЬКО этот конкретный урок. Все остальные уроки группы и расписание не изменятся.`
+                      )
+                    ) {
+                      onDeleteLesson?.(selectedLessonForDetail.id);
+                      setSelectedLessonForDetail(null);
+                    }
+                  }}
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Отменить / Удалить урок</span>
                 </Button>
-              </Link>
+              ) : (
+                <div className="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200 font-medium flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Проведенный урок защищен от удаления</span>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedLessonForDetail(null)}
+                >
+                  Закрыть
+                </Button>
+                <Link href={`/teacher/lessons/${selectedLessonForDetail.id}`}>
+                  <Button variant="primary" size="sm" className="gap-1.5 font-bold">
+                    <span>Открыть форму урока</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </Button>
+                </Link>
+              </div>
             </div>
           </div>
         </Modal>
@@ -1314,6 +1380,26 @@ export function ScheduleManager({
               placeholder="Например: Вводное занятие по тригонометрии..."
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary"
             />
+          </div>
+
+          {/* Recurring Lesson Checkbox */}
+          <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/80 space-y-1.5">
+            <label className="flex items-center gap-2.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={isRecurring}
+                onChange={(e) => setIsRecurring(e.target.checked)}
+                className="w-4 h-4 text-primary rounded border-slate-300 focus:ring-primary accent-purple-600"
+              />
+              <span className="text-xs font-bold text-slate-800">
+                Регулярный урок (повторять еженедельно до конца месяца)
+              </span>
+            </label>
+            {isRecurring && (
+              <p className="text-[11px] text-slate-500 pl-6.5 leading-relaxed">
+                Урок будет создан на выбранную дату (<strong>{lessonDate}</strong>) и на все последующие даты этого дня недели до конца месяца. Прошедшие даты месяца <strong>не</strong> затрагиваются.
+              </p>
+            )}
           </div>
 
           {/* Conflict Warning Box */}

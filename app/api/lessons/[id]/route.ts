@@ -75,3 +75,31 @@ export async function PATCH(
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
   }
 }
+
+export async function DELETE(
+  req: Request,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const lesson = await prisma.lesson.findUnique({ where: { id: params.id } });
+    if (!lesson) {
+      return NextResponse.json({ success: false, error: "Урок не найден" }, { status: 404 });
+    }
+
+    if (lesson.status === "conducted") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Нельзя удалить проведенный урок! Проведенные уроки защищены от изменений и расчетов зарплат.",
+        },
+        { status: 400 }
+      );
+    }
+
+    await prisma.lesson.delete({ where: { id: params.id } });
+
+    return NextResponse.json({ success: true, message: "Урок успешно удален" });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+  }
+}

@@ -7,6 +7,7 @@ export type BadgeVariant =
   | "default"
   | "primary"
   | "accent"
+  | "purple"
   | "planned"
   | "draft"
   | "conducted"
@@ -33,6 +34,7 @@ export function Badge({ className, variant = "default", size = "sm", children, .
     default: "bg-slate-100 text-slate-800",
     primary: "bg-primary-light text-primary font-semibold",
     accent: "bg-accent-light text-accent-dark font-semibold",
+    purple: "bg-purple-100 text-purple-700 border border-purple-200 font-semibold",
     outline: "border border-slate-200 text-slate-700 bg-white",
 
     // Lesson Statuses

@@ -7,6 +7,7 @@
       "passwordHash": "admin123",
       "name": "Администратор Центра",
       "role": "admin",
+      "isSuperAdmin": true,
       "phone": "+7 (495) 777-00-01",
       "createdAt": "2026-10-27T23:42:43.178Z",
       "updatedAt": "2026-10-27T23:42:43.178Z"
@@ -234,6 +235,19 @@
   ],
   "students": [
     {
+      "id": "s-1",
+      "userId": "usr-student-1",
+      "fullName": "Михаил Воронов",
+      "gradeLevel": 5,
+      "contactStudent": "+7 (999) 123-45-67",
+      "status": "active",
+      "paymentStatus": "paid",
+      "foxesBalance": 100,
+      "foxesHeld": 0,
+      "createdAt": "2026-10-27T23:42:43.178Z",
+      "updatedAt": "2026-10-27T23:42:43.178Z"
+    },
+    {
       "id": "s-84141yym",
       "userId": "usr-8410ws70",
       "fullName": "Тилегенова Далида Ерлановна",
@@ -298,6 +312,13 @@
   ],
   "groupMembers": [
     {
+      "id": "gm-1",
+      "groupId": "g-5a",
+      "studentId": "s-1",
+      "courseId": "crs-math",
+      "joinedAt": "2026-10-27T23:42:43.178Z"
+    },
+    {
       "id": "gm-7172smsn",
       "groupId": "grp-4237j6mt",
       "studentId": "s-84141yym",
@@ -306,6 +327,31 @@
     }
   ],
   "lessons": [
+    {
+      "id": "les-66078ky6",
+      "datetime": "2026-11-11T08:00:00.000Z",
+      "durationMinutes": 45,
+      "branchId": "br-bm",
+      "branchName": "БМ",
+      "classroomId": "c-bm-202",
+      "classroomName": "Кабинет 202 (Математика)",
+      "teacherId": "t-1",
+      "teacherName": "Анна Сергеевна Соколова",
+      "groupId": "g-6a",
+      "groupName": "6-А",
+      "courseId": "crs-ent-math",
+      "courseTitle": "Математика ЕНТ",
+      "status": "planned",
+      "unlockedByAdmin": false,
+      "deadlineAt": "2026-11-11T18:59:59.999Z",
+      "topic": "",
+      "homeworkText": "",
+      "accruedSalary": 2200,
+      "ratePerLessonSnapshot": 2200,
+      "ignoreConflict": false,
+      "createdAt": "2026-11-04T10:14:26.607Z",
+      "updatedAt": "2026-11-04T10:14:26.607Z"
+    },
     {
       "id": "les-2877nqc5",
       "datetime": "2026-10-28T04:00:00.000Z",

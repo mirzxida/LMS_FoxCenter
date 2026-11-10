@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { signOut } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
 import {
   Calendar,
   Clock,
@@ -31,6 +31,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
 import { FoxCoin, FoxCoinIcon } from "@/components/ui/FoxCoin";
+import { formatDate, formatTime } from "@/lib/utils";
 import {
   INITIAL_STUDENT_DATA,
   INITIAL_STORE_PRODUCTS,
@@ -38,8 +39,24 @@ import {
 } from "@/lib/student-parent-mock-data";
 
 export function StudentDashboard() {
+  const { data: session } = useSession();
+  const sessionUser = session?.user as { id?: string; name?: string; email?: string } | undefined;
+
   const [activeTab, setActiveTab] = useState<"home" | "homework" | "store">("home");
-  const [student, setStudent] = useState(INITIAL_STUDENT_DATA);
+  // Start with empty real data – populated strictly from database
+  const [student, setStudent] = useState({
+    ...INITIAL_STUDENT_DATA,
+    homeworks: [] as StudentHomework[],
+    scheduleToday: [] as Array<{
+      time: string;
+      course: string;
+      classroom: string;
+      teacher: string;
+      date?: string;
+      status?: string;
+    }>,
+    diary: [] as typeof INITIAL_STUDENT_DATA["diary"],
+  });
   const [storeItems, setStoreItems] = useState(INITIAL_STORE_PRODUCTS);
   const [myOrders, setMyOrders] = useState<any[]>([]);
 
@@ -57,20 +74,24 @@ export function StudentDashboard() {
   const [itemToBuy, setItemToBuy] = useState<any | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Sync with real DB store items, homework submissions, and student balance
+  // Sync strictly with real DB data: store items, real student, real lessons, real homework from conducted lessons
   useEffect(() => {
     async function loadStudentData() {
       try {
-        const [itemsRes, studentsRes, ordersRes, hwRes] = await Promise.all([
+        const [itemsRes, studentsRes, ordersRes, hwRes, lessonsRes, membersRes] = await Promise.all([
           fetch("/api/store/items"),
           fetch("/api/students"),
           fetch("/api/store/orders"),
           fetch("/api/homework"),
+          fetch("/api/lessons"),
+          fetch("/api/groups/members"),
         ]);
         const itemsData = await itemsRes.json();
         const studentsData = await studentsRes.json();
         const ordersData = await ordersRes.json();
         const hwData = await hwRes.json();
+        const lessonsData = await lessonsRes.json();
+        const membersData = await membersRes.json();
 
         if (itemsData.success && Array.isArray(itemsData.items)) {
           setStoreItems(itemsData.items);
@@ -88,42 +109,88 @@ export function StudentDashboard() {
           );
         }
 
-        let studentId = student.id;
         if (studentsData.success && Array.isArray(studentsData.students) && studentsData.students.length > 0) {
-          const s1 = studentsData.students[0];
-          studentId = s1.id;
-          setStudent((prev) => ({
-            ...prev,
-            id: s1.id,
-            fullName: s1.fullName,
-            gradeLevel: s1.gradeLevel,
-            foxesBalance: s1.foxesBalance,
-            foxesHeld: s1.foxesHeld || 0,
-          }));
-        }
+          const matchedStudent =
+            studentsData.students.find(
+              (s: any) =>
+                (sessionUser?.id && (s.userId === sessionUser.id || s.id === sessionUser.id)) ||
+                (sessionUser?.email && s.studentLogin && sessionUser.email.toLowerCase().includes(s.studentLogin.toLowerCase())) ||
+                (sessionUser?.name && s.fullName.toLowerCase() === sessionUser.name.toLowerCase())
+            ) || studentsData.students[0];
 
-        // Merge existing homework submissions from database
-        if (hwData.success && Array.isArray(hwData.submissions)) {
-          setStudent((prev) => {
-            const updatedHomeworks = prev.homeworks.map((hw) => {
-              const sub = hwData.submissions.find(
-                (s: any) => s.lessonId === hw.lessonId || s.id === hw.id
-              );
-              if (sub) {
-                return {
-                  ...hw,
-                  status: (sub.status as any) || hw.status,
-                  submissionText: sub.submissionText || hw.submissionText,
-                  fileUrl: sub.fileUrl || hw.fileUrl,
-                  fileName: sub.fileName || hw.fileName,
-                  submittedAt: sub.submittedAt ? "Отправлено на проверку" : hw.submittedAt,
-                  score: sub.score !== undefined && sub.score !== null ? sub.score : hw.score,
-                  teacherFeedback: sub.teacherFeedback || hw.teacherFeedback,
-                };
-              }
-              return hw;
-            });
-            return { ...prev, homeworks: updatedHomeworks };
+          // 1. Get group memberships for this student from DB
+          const studentGroupIds = Array.isArray(membersData.members)
+            ? membersData.members
+                .filter((m: any) => m.studentId === matchedStudent.id)
+                .map((m: any) => m.groupId)
+            : [];
+
+          // 2. Real lessons for this student's groups from DB
+          const allLessons = Array.isArray(lessonsData.lessons) ? lessonsData.lessons : [];
+          const myLessons = allLessons.filter((l: any) => {
+            if (l.groupId && studentGroupIds.includes(l.groupId)) return true;
+            return false;
+          });
+
+          // 3. Real schedule (all real lessons for student's groups)
+          const realSchedule = myLessons.map((l: any) => ({
+            time: `${formatTime(l.datetime)} (${l.durationMinutes || 60} мин)`,
+            course: l.courseTitle,
+            classroom: l.classroomName,
+            teacher: l.teacherName,
+            date: formatDate(l.datetime),
+            status: l.status,
+          }));
+
+          // 4. Real homework: ONLY from conducted lessons that have homeworkText
+          const conductedLessonsWithHw = myLessons.filter(
+            (l: any) => l.status === "conducted" && l.homeworkText && l.homeworkText.trim().length > 0
+          );
+          const submissions = Array.isArray(hwData.submissions) ? hwData.submissions : [];
+
+          const realHomeworks: StudentHomework[] = conductedLessonsWithHw.map((l: any) => {
+            const sub = submissions.find(
+              (s: any) => s.lessonId === l.id && (s.studentId === matchedStudent.id || !s.studentId)
+            );
+            return {
+              id: sub?.id || `hw-${l.id}`,
+              lessonId: l.id,
+              courseTitle: l.courseTitle,
+              teacherName: l.teacherName,
+              deadlineDate: l.deadlineAt ? `${formatDate(l.deadlineAt)} в 23:59` : "Дедлайн не указан",
+              topic: l.topic || "Домашнее задание",
+              taskText: l.homeworkText,
+              status: (sub?.status as any) || "not_submitted",
+              submissionText: sub?.submissionText || "",
+              fileName: sub?.fileName || "",
+              fileUrl: sub?.fileUrl || undefined,
+              submittedAt: sub?.submittedAt ? "Отправлено на проверку" : undefined,
+              score: sub?.score ?? undefined,
+              teacherFeedback: sub?.teacherFeedback || undefined,
+            };
+          });
+
+          const initials = matchedStudent.fullName
+            ? matchedStudent.fullName
+                .split(" ")
+                .map((n: string) => n[0])
+                .slice(0, 2)
+                .join("")
+            : "СТ";
+
+          setStudent({
+            id: matchedStudent.id,
+            fullName: matchedStudent.fullName,
+            gradeLevel: matchedStudent.gradeLevel || 5,
+            avatarInitials: initials,
+            paymentStatus: matchedStudent.paymentStatus || "paid",
+            nextPaymentDate: "10 ноября 2026",
+            foxesBalance: Number(matchedStudent.foxesBalance) || 0,
+            foxesHeld: Number(matchedStudent.foxesHeld) || 0,
+            attendanceRate: 100,
+            scheduleToday: realSchedule,
+            homeworks: realHomeworks,
+            diary: [],
           });
         }
       } catch (e) {
@@ -131,7 +198,7 @@ export function StudentDashboard() {
       }
     }
     loadStudentData();
-  }, []);
+  }, [sessionUser?.id, sessionUser?.email, sessionUser?.name]);
 
   // Available balance formula: available = balance - held
   const availableFoxes = student.foxesBalance - student.foxesHeld;
@@ -454,33 +521,41 @@ export function StudentDashboard() {
               <div className="flex items-center justify-between px-1">
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Calendar className="w-4 h-4 text-primary" />
-                  <span>Расписание на сегодня</span>
+                  <span>Расписание уроков</span>
                 </h3>
-                <span className="text-xs text-slate-500">2 занятия</span>
+                <span className="text-xs text-slate-500">{student.scheduleToday.length} занятий</span>
               </div>
 
-              {student.scheduleToday.map((lesson, idx) => (
-                <Card key={idx} className="border-slate-200">
-                  <CardContent className="p-4 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="text-xs font-semibold text-primary uppercase tracking-wider">
-                        {lesson.course}
-                      </div>
-                      <div className="text-xs font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
-                        {lesson.time}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1">
-                      <div className="flex items-center gap-2 text-xs text-slate-600">
-                        <MapPin className="w-3.5 h-3.5 text-accent" />
-                        <span>{lesson.classroom}</span>
-                      </div>
-                      <div className="text-xs text-slate-500">{lesson.teacher}</div>
-                    </div>
+              {student.scheduleToday.length === 0 ? (
+                <Card className="border-dashed border-slate-200">
+                  <CardContent className="p-6 text-center text-slate-400 text-xs">
+                    Уроков в расписании пока нет. Занятия появятся после назначения администратором.
                   </CardContent>
                 </Card>
-              ))}
+              ) : (
+                student.scheduleToday.map((lesson, idx) => (
+                  <Card key={idx} className="border-slate-200">
+                    <CardContent className="p-4 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="text-xs font-semibold text-primary uppercase tracking-wider">
+                          {lesson.course}
+                        </div>
+                        <div className="text-xs font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
+                          {lesson.time}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-1">
+                        <div className="flex items-center gap-2 text-xs text-slate-600">
+                          <MapPin className="w-3.5 h-3.5 text-accent" />
+                          <span>{lesson.classroom}</span>
+                        </div>
+                        <div className="text-xs text-slate-500">{lesson.teacher}</div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
             </div>
 
             {/* Active Pending Orders in Store */}
@@ -533,7 +608,16 @@ export function StudentDashboard() {
               <span className="text-xs text-slate-500">{student.homeworks.length} заданий</span>
             </div>
 
-            {student.homeworks.map((hw) => {
+            {student.homeworks.length === 0 ? (
+              <Card className="border-dashed border-slate-200">
+                <CardContent className="p-8 text-center text-slate-400 text-xs space-y-1">
+                  <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                  <div className="font-bold text-slate-700">Домашних заданий пока нет</div>
+                  <div>Преподаватель добавит домашнее задание после проведения урока.</div>
+                </CardContent>
+              </Card>
+            ) : (
+              student.homeworks.map((hw) => {
               const isNotSubmitted = hw.status === "not_submitted";
               const isUnderReview = hw.status === "under_review";
               const isGraded = hw.status === "graded";
@@ -649,7 +733,7 @@ export function StudentDashboard() {
                   </CardContent>
                 </Card>
               );
-            })}
+            }))}
           </div>
         )}
 

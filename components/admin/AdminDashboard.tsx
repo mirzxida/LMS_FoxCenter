@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { signOut, useSession } from "next-auth/react";
 import Link from "next/link";
-import { signOut } from "next-auth/react";
 import {
   Calendar,
   Clock,
@@ -17,6 +17,7 @@ import {
   Sparkles,
   ChevronRight,
   LogOut,
+  UserCog,
 } from "lucide-react";
 import { FoxCoinIcon } from "@/components/ui/FoxCoin";
 import { Button } from "@/components/ui/Button";
@@ -26,6 +27,7 @@ import { DeadlineManager } from "@/components/admin/DeadlineManager";
 import { PayrollReports } from "@/components/admin/PayrollReports";
 import { TeacherManager } from "@/components/admin/TeacherManager";
 import { InfrastructureManager } from "@/components/admin/InfrastructureManager";
+import { AdminManager } from "@/components/admin/AdminManager";
 import {
   INITIAL_TEACHERS,
   INITIAL_CLASSROOMS,
@@ -40,9 +42,12 @@ import {
   AdminCourse,
 } from "@/lib/admin-mock-data";
 
-export type AdminTab = "schedule" | "deadlines" | "payroll" | "teachers" | "infrastructure";
+export type AdminTab = "schedule" | "deadlines" | "payroll" | "teachers" | "infrastructure" | "staff";
 
 export function AdminDashboard() {
+  const { data: session } = useSession();
+  const sessionUser = session?.user as { id?: string; role?: string } | undefined;
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [activeTab, setActiveTab] = useState<AdminTab>("schedule");
   const [teachers, setTeachers] = useState<AdminTeacher[]>(INITIAL_TEACHERS);
   const [lessons, setLessons] = useState<AdminLesson[]>(INITIAL_ADMIN_LESSONS);
@@ -103,24 +108,62 @@ export function AdminDashboard() {
           }));
           setTeachers(adaptedTeachers);
         }
+        // Check if current user is superadmin
+        try {
+          const adminsRes = await fetch("/api/admins");
+          const adminsData = await adminsRes.json();
+          if (adminsData.success && Array.isArray(adminsData.admins) && sessionUser?.id) {
+            const me = adminsData.admins.find((a: any) => a.id === sessionUser.id);
+            if (me?.isSuperAdmin) setIsSuperAdmin(true);
+          }
+        } catch {}
       } catch (e) {
         console.error("Failed to load real DB data in AdminDashboard", e);
       }
     }
     loadData();
-  }, []);
+  }, [sessionUser?.id]);
 
   // Handlers for state updates across tabs
-  const handleAddLesson = async (newLesson: AdminLesson) => {
-    setLessons((prev) => [newLesson, ...prev]);
+  const handleAddLesson = async (newLesson: AdminLesson | AdminLesson[]) => {
+    const lessonsArray = Array.isArray(newLesson) ? newLesson : [newLesson];
+    setLessons((prev) => [...lessonsArray, ...prev]);
     try {
       await fetch("/api/lessons", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newLesson),
+        body: JSON.stringify(lessonsArray.length === 1 ? lessonsArray[0] : lessonsArray),
       });
     } catch (e) {
-      console.error("Failed to persist lesson to DB", e);
+      console.error("Failed to persist lesson(s) to DB", e);
+    }
+  };
+
+  const handleDeleteLesson = async (lessonId: string) => {
+    const target = lessons.find((l) => l.id === lessonId);
+    if (target?.status === "conducted") {
+      alert("Нельзя удалить проведенный урок! Проведенные уроки защищены от изменений.");
+      return;
+    }
+
+    setLessons((prev) => prev.filter((l) => l.id !== lessonId));
+
+    try {
+      const res = await fetch(`/api/lessons/${lessonId}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        alert(`Ошибка при удалении урока: ${data.error || "Неизвестная ошибка"}`);
+        if (target) {
+          setLessons((prev) => [target, ...prev]);
+        }
+      }
+    } catch (e) {
+      console.error("Failed to delete lesson from DB", e);
+      if (target) {
+        setLessons((prev) => [target, ...prev]);
+      }
     }
   };
 
@@ -471,6 +514,23 @@ export function AdminDashboard() {
                 <Building2 className="w-4 h-4" />
                 <span>Инфраструктура ({activeClassroomsCount})</span>
               </button>
+
+              <button
+                onClick={() => setActiveTab("staff")}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-lg transition-all ${
+                  activeTab === "staff"
+                    ? "bg-white text-primary font-bold shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-white/50"
+                }`}
+              >
+                <UserCog className="w-4 h-4" />
+                <span>Персонал</span>
+                {isSuperAdmin && (
+                  <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-primary text-white tracking-wider">
+                    Главный
+                  </span>
+                )}
+              </button>
             </nav>
 
             {/* Sign Out Button */}
@@ -501,6 +561,7 @@ export function AdminDashboard() {
             courses={courses}
             onAddLesson={handleAddLesson}
             onUpdateLesson={handleUpdateLesson}
+            onDeleteLesson={handleDeleteLesson}
           />
         )}
 
@@ -540,6 +601,10 @@ export function AdminDashboard() {
             onSoftDeleteCourse={handleSoftDeleteCourse}
             onRestoreCourse={handleRestoreCourse}
           />
+        )}
+
+        {activeTab === "staff" && (
+          <AdminManager />
         )}
       </main>
     </div>

@@ -16,6 +16,7 @@ export interface DBUser {
   passwordHash: string;
   name: string;
   role: UserRole;
+  isSuperAdmin?: boolean;
   phone?: string;
   avatarUrl?: string;
   createdAt: string;
@@ -549,7 +550,18 @@ class JsonPrismaClient {
 
   // --- Users ---
   user = {
-    findMany: async () => this.data.users,
+    findMany: async (args?: { where?: { role?: UserRole; isSuperAdmin?: boolean }; select?: any; orderBy?: any }) => {
+      let result = this.data.users;
+      if (args?.where) {
+        if (args.where.role) {
+          result = result.filter((u) => u.role === args.where!.role);
+        }
+        if (args.where.isSuperAdmin !== undefined) {
+          result = result.filter((u) => Boolean(u.isSuperAdmin) === args.where!.isSuperAdmin);
+        }
+      }
+      return result;
+    },
     findUnique: async ({ where }: { where: { id?: string; email?: string; login?: string } }) => {
       return (
         this.data.users.find(
@@ -560,6 +572,24 @@ class JsonPrismaClient {
             (where.email && u.email && u.email.toLowerCase() === where.email.toLowerCase()) ||
             (where.email && u.login && u.login.toLowerCase() === where.email.toLowerCase())
         ) || null
+      );
+    },
+    findFirst: async ({ where }: { where?: { OR?: Array<{ login?: string; email?: string }>; role?: UserRole; isSuperAdmin?: boolean } } = {}) => {
+      if (!where) return this.data.users[0] || null;
+      return (
+        this.data.users.find((u) => {
+          if (where.role && u.role !== where.role) return false;
+          if (where.isSuperAdmin !== undefined && Boolean(u.isSuperAdmin) !== where.isSuperAdmin) return false;
+          if (where.OR) {
+            const matchesOr = where.OR.some((cond) => {
+              if (cond.login && u.login && u.login.toLowerCase() === cond.login.toLowerCase()) return true;
+              if (cond.email && u.email && u.email.toLowerCase() === cond.email.toLowerCase()) return true;
+              return false;
+            });
+            if (!matchesOr) return false;
+          }
+          return true;
+        }) || null
       );
     },
     create: async ({ data }: { data: Omit<DBUser, "id" | "createdAt" | "updatedAt"> }) => {
@@ -574,6 +604,7 @@ class JsonPrismaClient {
         id: this.genId("usr"),
         login,
         ...data,
+        isSuperAdmin: data.isSuperAdmin ?? false,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
@@ -587,6 +618,13 @@ class JsonPrismaClient {
       Object.assign(u, data, { updatedAt: new Date().toISOString() });
       this.saveDatabase();
       return u;
+    },
+    delete: async ({ where }: { where: { id: string } }) => {
+      const idx = this.data.users.findIndex((u) => u.id === where.id);
+      if (idx === -1) throw new Error(`User ${where.id} not found`);
+      const [deleted] = this.data.users.splice(idx, 1);
+      this.saveDatabase();
+      return deleted;
     },
   };
 
@@ -963,6 +1001,15 @@ class JsonPrismaClient {
       Object.assign(l, data, { updatedAt: new Date().toISOString() });
       this.saveDatabase();
       return l;
+    },
+    delete: async ({ where }: { where: { id: string } }) => {
+      const idx = this.data.lessons.findIndex((l) => l.id === where.id);
+      if (idx === -1) throw new Error(`Lesson ${where.id} not found`);
+      const [deleted] = this.data.lessons.splice(idx, 1);
+      // clean up attendances for this lesson if any
+      this.data.lessonAttendances = this.data.lessonAttendances.filter((a) => a.lessonId !== where.id);
+      this.saveDatabase();
+      return deleted;
     },
   };
 

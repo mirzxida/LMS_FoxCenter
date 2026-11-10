@@ -77,6 +77,7 @@ export const authOptions: NextAuthOptions = {
           email: user.email,
           name: user.name,
           role: user.role,
+          isSuperAdmin: Boolean((user as any).isSuperAdmin),
         };
       },
     }),
@@ -88,13 +89,15 @@ export const authOptions: NextAuthOptions = {
         token.role = (user as unknown as { role: string }).role;
         token.name = user.name;
         token.email = user.email;
+        token.isSuperAdmin = (user as unknown as { isSuperAdmin?: boolean }).isSuperAdmin ?? false;
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
-        (session.user as { id?: string; role?: string }).id = token.id as string;
-        (session.user as { id?: string; role?: string }).role = token.role as string;
+        (session.user as any).id = token.id as string;
+        (session.user as any).role = token.role as string;
+        (session.user as any).isSuperAdmin = Boolean(token.isSuperAdmin);
       }
       return session;
     },
